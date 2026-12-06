@@ -387,11 +387,18 @@ def main():
     ap.add_argument("--graph", help="write the generated network itself (nodes, edges, controls) as JSON here")
     ap.add_argument("--budget", type=int, action="append", metavar="COST",
                     help="best control set within this cost budget (fewest paths left; repeatable)")
+    ap.add_argument("--fix", action="append", metavar="CONTROL",
+                    help="what-if: apply this control and show the exposure it leaves (repeatable)")
     ap.add_argument("--html", help="write the interactive report here")
     a = ap.parse_args()
     if any(b < 0 for b in a.budget or []):
         ap.error("--budget must be non-negative")
     g = generate(a.seed, a.users, a.workstations, a.servers)
+    if a.fix:
+        unknown = [f for f in a.fix if f not in g.controls]
+        if unknown:
+            ap.error("unknown control(s): " + ", ".join(unknown)
+                     + " (this network has: " + ", ".join(sorted(g.controls)) + ")")
     res = analyse(g)
     print(f"Synthetic network (seed {a.seed}): {res['nodes']} nodes, {res['edges']} edges, "
           f"{res['controls']} controls, {len(res['entries'])} phishable entry points\n")
@@ -430,6 +437,14 @@ def main():
     print("\nVerification (recomputed after applying fixes): exposed targets after optimal =",
           after_opt, "| after greedy =",
           res["verify"]["exposed_after_greedy"] or "none")
+    if a.fix:
+        fixed = sorted(set(a.fix))
+        after = g.exposed_targets(fixed)
+        print(f"\nWhat-if: applying {', '.join(fixed)} (cost {g.cost(fixed)})")
+        for t in g.targets():
+            n0 = g.count_paths(t)[0]
+            n1 = g.count_paths(t, fixed)[0]
+            print(f"    - {t}: paths {n0} -> {n1} ({'still EXPOSED' if t in after else 'cut off'})")
     if a.graph:
         json.dump(g.to_dict(), open(a.graph, "w"), indent=1)
         print("wrote", a.graph)
