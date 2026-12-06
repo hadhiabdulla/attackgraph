@@ -134,4 +134,26 @@ bad_budget = subprocess.run([sys.executable, os.path.join(os.path.dirname(__file
 assert bad_budget.returncode == 2 and "--budget must be non-negative" in bad_budget.stderr
 print("budget tests OK")
 
+# 11. what-if fix sets: named controls applied, unknown ones rejected
+r = subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), "..", "attackgraph.py"),
+                    "--fix", "LAPS"], capture_output=True, text=True, timeout=120)
+assert r.returncode == 0, r.stderr
+assert "What-if: applying LAPS (cost 5)" in r.stdout
+# applying the optimal set through --fix cuts every target
+r = subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), "..", "attackgraph.py"),
+                    *[x for c in sub for x in ("--fix", c)]], capture_output=True, text=True, timeout=120)
+assert r.returncode == 0, r.stderr
+assert r.stdout.count("-> 0 (cut off)") == len(g.targets()), r.stdout
+assert "still EXPOSED" not in r.stdout
+# a fix set never increases the path count (library level, combined set)
+assert sum(g.count_paths(t, ["LAPS", "TIERING"])[0] for t in g.targets()) <= base
+# duplicate flags collapse to one application
+r = subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), "..", "attackgraph.py"),
+                    "--fix", "LAPS", "--fix", "LAPS"], capture_output=True, text=True, timeout=120)
+assert r.returncode == 0 and "What-if: applying LAPS (cost 5)" in r.stdout
+bad = subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), "..", "attackgraph.py"),
+                      "--fix", "NOPE"], capture_output=True, text=True, timeout=120)
+assert bad.returncode == 2 and "unknown control(s): NOPE" in bad.stderr
+print("what-if fix-set tests OK")
+
 print("All AttackGraph tests passed")
