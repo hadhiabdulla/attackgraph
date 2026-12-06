@@ -12,6 +12,7 @@ cd attackgraph
 python3 attackgraph.py                              # analysis in the terminal
 python3 attackgraph.py --html docs/demo.html        # interactive report
 python3 attackgraph.py --graph network.json         # export the generated network
+python3 attackgraph.py --fix LAPS --fix TIERING     # what-if: apply fixes, see what exposure is left
 python3 tests/test_attackgraph.py                   # tests
 ```
 
@@ -47,6 +48,7 @@ Every edge has a difficulty weight (used for cheapest-path search). Most edges a
 * **Best fix within a cost budget:** `--budget N` finds the control set costing at most N that leaves the fewest attack paths (exact search over all in-budget subsets, up to 18 controls; repeatable). This answers the question an analyst actually has - "I can spend 5, what do I fix?" - which the fixed-count best-k cannot: at budget 5 the answer is LAPS alone (472 -> 16 paths), while the 1-control answer (TIERING) already costs 8.
 * **Minimum edge cut** (max-flow): the fewest *individual edges* that would separate entries from targets. It differs from the control view because real fixes come as controls that remove many edges, and some cut the most paths without cutting every path. Both are shown on purpose.
 * **Verification:** the reachability analysis is re-run after the fixes are applied, and the report repeats the check in the browser.
+* **What-if fix sets:** `--fix CONTROL` (repeatable) applies named controls and shows each crown jewel's path count before and after, so a proposed fix plan can be checked from the command line without opening the browser. Unknown control names are rejected with the list of valid ones.
 * **Network export:** `--graph` writes the generated network itself - every node with its type and flags, every edge with its type, weight and the control that removes it, and every control with its cost - as JSON, so other tooling can load the same graph the analysis ran on. `--json` does the same for the analysis results.
 
 Sample output for the default network (`seed 7`):
